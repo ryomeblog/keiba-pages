@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ジャパンC2026 展開予想3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 競馬中継のアナリスト。断定は印と買い目だけ、根拠は数字で。
+   IDEA: テレビ中継の画面＋ターフビジョン。上は再生できる3Dレース、下は予想紙。
+   PICTURE: 東京芝2400mを3Dで再現し、俯瞰・中継・追尾と別窓ズームで走りを見せる。
+   COLOUR and TYPE: 芝の深緑を全面に、白い文字、ゴール板の朱を差し色。Zen Kaku Gothic New＋数字はBarlow Condensed。
+   LAYOUT: 1画面目は3Dビュー一枚。下に印→展開3案→買い目と計算機。600px未満は縦積み。 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f1ea,#0b1a14);--ink:light-dark(#10201a,#eef3ee);--sub:light-dark(#4b5a53,#a9bab1);--card:light-dark(#ffffff,#13271e);--line:light-dark(#d9d6cc,#22392e);--turf:#0f3d2e;--turf2:#14523c;--red:#e23b26;--gold:#d8b45a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Barlow Condensed","Zen Kaku Gothic New",sans-serif;font-variant-numeric:tabular-nums}
+header.top{background:var(--turf);color:#fff;padding:14px max(4vw,14px) 10px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+header.top h1{margin:0;font-size:clamp(22px,3.4vw,34px);line-height:1.1;font-weight:900}
+header.top p{margin:0;color:#cfe3d6;font-size:14px}
+.stage{position:relative;background:#09140f;height:min(68vh,620px);min-height:380px;touch-action:none;user-select:none}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.hud{position:absolute;pointer-events:none;color:#fff;text-shadow:0 1px 3px #000}
+.clock{left:10px;top:10px;background:rgba(5,20,14,.78);border-left:4px solid var(--red);padding:6px 10px;border-radius:4px}
+.clock .t{font-size:30px;line-height:1;font-weight:700}
+.clock .r{font-size:13px;color:#cfe3d6}
+.rank{left:10px;top:78px;background:rgba(5,20,14,.72);border-radius:4px;padding:4px 6px;font-size:13px;width:214px}
+.rank div{display:flex;gap:6px;align-items:center;line-height:1.55;white-space:nowrap;overflow:hidden}
+.rank b{display:inline-block;width:20px;text-align:right;color:#cfe3d6;font-weight:500}
+.chip{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font:700 12px "Barlow Condensed",sans-serif;flex:none;text-shadow:none;border:1px solid rgba(0,0,0,.35)}
+.zoomframe{border:2px solid var(--gold);border-radius:4px;box-shadow:0 0 0 1px #000}
+.zoomlab{position:absolute;left:6px;top:4px;font-size:12px;background:rgba(0,0,0,.6);padding:1px 6px;border-radius:3px}
+.split{right:10px;bottom:10px;background:rgba(5,20,14,.72);border-radius:4px;padding:4px 8px;font-size:13px;text-align:right}
+.banner{left:50%;top:76%;transform:translate(-50%,-50%);font-size:clamp(20px,4vw,34px);font-weight:900;background:rgba(5,20,14,.8);padding:10px 18px;border-radius:6px;border:2px solid var(--gold);display:none}
+.controls{background:var(--turf);color:#fff;padding:10px max(3vw,10px);display:grid;gap:8px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row .lab{font-size:12px;color:#cfe3d6;margin-right:2px;white-space:nowrap}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:6px;border:1px solid #2f6a52;background:#173f30;color:#fff;cursor:pointer}
+button[aria-pressed=true]{background:#f3f1ea;color:#0f3d2e;border-color:#f3f1ea;font-weight:700}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#play{background:var(--red);border-color:var(--red);font-weight:700;min-width:96px}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.horsechips{display:flex;gap:5px;overflow-x:auto;padding-bottom:2px}
+.horsechips button{min-height:40px;min-width:40px;padding:0 6px;font:700 15px "Barlow Condensed",sans-serif;flex:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+section{padding:clamp(24px,4vw,48px) 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 6px;font-weight:900;text-wrap:balance}
+.lead{color:var(--sub);margin:0 0 18px;max-width:70ch}
+.marks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.mk{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 10px}
+.mk .m{font-size:32px;font-weight:900;line-height:1;color:var(--red);grid-row:span 2}
+.mk .n{font-weight:900;font-size:18px}
+.mk .w{font-size:14px;color:var(--sub)}
+.scen{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.sc h3{margin:0 0 4px;font-size:19px}
+.sc .p{font-size:13px;color:var(--sub)}
+.sc svg{width:100%;height:84px;display:block;margin:8px 0}
+.sc ol{margin:6px 0 0;padding-left:1.4em}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+td.r,th.r{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.calc input[type=number]{font:16px "Barlow Condensed",sans-serif;width:84px;min-height:40px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);text-align:right}
+.calc input[type=checkbox]{width:22px;height:22px;accent-color:var(--red)}
+.ok{color:#1f8a3a;font-weight:700}.ng{color:var(--red);font-weight:700}
+.result{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+.result>div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.result .big{font-size:30px;font-weight:700;line-height:1.1}
+.note{font-size:13px;color:var(--sub)}
+.callout{background:var(--turf);color:#fff;border-radius:8px;padding:14px 16px;margin:14px 0}
+.callout b{color:var(--gold)}
+@media(max-width:600px){.calc input[type=number]{width:62px}.stage{height:62vh}.clock .t{font-size:24px}.rank{width:178px;font-size:12px;top:66px}.split{font-size:12px}table{font-size:13px}button{font-size:14px;padding:0 10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>ジャパンカップ2026 展開予想3D</h1>
+  <p>11月29日（日）東京12R 芝2400m・18頭／オッズは11/28時点の中間値</p>
+</header>
+
+<div class="stage" id="stage">
+  <div class="hud clock"><div class="t num" id="clk">0.0</div><div class="r" id="rem">ゲートイン</div></div>
+  <div class="hud rank" id="rank"></div>
+  <div class="hud zoomframe" id="zf"><span class="zoomlab" id="zl">ZOOM</span></div>
+  <div class="hud split num" id="split"></div>
+  <div class="hud banner" id="banner"></div>
+</div>
+
+<div class="controls">
+  <div class="row">
+    <button id="play">▶ スタート</button>
+    <span class="lab">速度</span>
+    <button data-sp="0.5">0.5×</button><button data-sp="1" aria-pressed="true">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button>
+  </div>
+  <input type="range" id="seek" min="0" max="1000" value="0" aria-label="再生位置">
+  <div class="row"><span class="lab">展開</span>
+    <button data-sc="0" aria-pressed="true">A 平均ペース</button><button data-sc="1">B ハイペース</button><button data-sc="2">C スロー</button></div>
+  <div class="row"><span class="lab">カメラ</span>
+    <button data-cam="tv" aria-pressed="true">中継</button><button data-cam="chase">先頭追尾</button><button data-cam="follow">選択馬追尾</button><button data-cam="goal">ゴール前</button><button data-cam="sky">俯瞰（ドラッグ可）</button></div>
+  <div class="row"><span class="lab">ズーム窓</span>
+    <button data-zm="side" aria-pressed="true">真横</button><button data-zm="front">正面</button><button data-zm="back">後ろ</button><button data-zs="1">窓を大きく</button></div>
+  <div class="row"><span class="lab">ズームする馬</span></div>
+  <div class="horsechips" id="chips"></div>
+</div>
+
+<main class="wrap">
+<section id="pick">
+  <h2>本命はダノンデサイル、相手はクロワデュノールとオンブズマン</h2>
+  <p class="lead">天皇賞（秋）を上がり32.9秒で2馬身半突き抜けた内容はメンバー最上位。調教も全評価者が上位評価です。外枠16番が唯一の課題ですが、前走は17番枠から外を回して勝ち切っています。</p>
+  <div class="marks" id="marks"></div>
+</section>
+
+<section id="scen">
+  <h2>展開は3パターン。どれでも◎は3着以内に来る想定</h2>
+  <p class="lead">逃げるのはメイショウタバル（3）。ゴリアット（17）が競りかけるかで流れが変わります。各パターンは上の3Dで再生できます（ラップは想定値）。</p>
+  <div class="scen" id="scards"></div>
+</section>
+
+<section id="bet">
+  <h2>買い方：どの当たり方でも投資額を下回らない組み方</h2>
+  <p class="lead">◎16を軸に、馬連6点と3連複6点を「当たった時の払戻がそろう」ように金額配分します。オッズの低い組み合わせほど多く、高い組み合わせほど少なく買うのがコツです。</p>
+  <div class="callout">考え方：トリガミ（当たっても赤字）は「その1点の払戻 ＜ 買った総額」で起きます。各点の金額を <b>払戻目標 ÷ オッズ</b> で決めると、どの点が当たっても払戻がほぼ同じになり、全体の合計に対する倍率（＝合成オッズ）を確認できます。</div>
+  <div class="calc">
+    <div class="row" style="margin:10px 0">
+      <label class="row" style="gap:8px">総予算 <input type="number" id="budget" value="10000" step="100" min="1200"> 円</label>
+      <label class="row" style="gap:8px">馬連の割合 <input type="number" id="ratio" value="55" step="5" min="10" max="90"> %</label>
+    </div>
+    <div class="result" id="sum"></div>
+    <div class="scroll"><table id="bt"><thead><tr><th>買う</th><th>買い目</th><th class="r">オッズ</th><th class="r">金額</th><th class="r">払戻</th><th class="r">総額比</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">オッズは馬連が11/28 16:03、3連複が11/27夜の中間値（スポーツナビ）。<b>購入直前に最新オッズを上の欄へ入力し直してください。</b>総額比が1.0を下回った行は赤くなります。その行の「買う」を外すと残りで再配分されます。</p>
+  </div>
+  <h3 style="margin-top:22px">当たり方ごとの結果（10,000円・既定オッズの場合）</h3>
+  <div class="scroll"><table>
+    <thead><tr><th>結果のパターン</th><th>当たる券</th><th class="r">払戻</th></tr></thead>
+    <tbody id="cases"></tbody>
+  </table></div>
+  <p class="note">外れるのは「◎16が4着以下」「◎16は2着以内だが相手が4・6・8・9・3・10以外」など。◎16が3着で、1・2着が4・6・8・9以外の時も外れです。馬券は自己責任で、20歳以上の方が楽しめる範囲でどうぞ。</p>
+</section>
+
+<section>
+  <h2>データの出どころ</h2>
+  <p class="note">ラップ・走破タイム・通過順はJRA公式成績、出馬表とオッズはスポーツナビ・netkeiba、海外成績はJRA外国馬資料と現地報道、調教はnetkeiba（井内利彰氏）・dulbea・keiba-jiku2・共同通信配信記事。3Dの位置取りと着差は予想で、実際のレースではありません。各馬の詳細は別ファイル「JC2026_全頭詳細.md」にまとめています。</p>
+</section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const H=[ // no,name,waku,coat,cruiseLane,stretchLane
+ [1,"ヘデントール",1,"kurokage",1.3,3.0],[2,"コスモキュランダ",1,"kurokage",1.2,1.2],[3,"メイショウタバル",2,"kage",1.2,1.6],
+ [4,"クロワデュノール",2,"aokage",1.4,4.6],[5,"シェイクユアハート",3,"kuri",1.5,6.6],[6,"マスカレードボール",3,"kurokage",2.0,7.4],
+ [7,"ファイアンクランツ",4,"kage",1.8,3.6],[8,"オンブズマン",4,"kage",3.2,6.0],[9,"カランダガン",5,"kage",3.4,10.2],
+ [10,"ミニーホーク",5,"kage",2.8,2.8],[11,"ヴェルテンベルク",6,"kage",1.3,5.0],[12,"テアオ",6,"ashi",5.0,9.0],
+ [13,"アーバンシック",7,"kuri",3.8,8.2],[14,"タガノデュード",7,"kage",3.4,13.5],[15,"エキサイトバイオ",7,"kage",2.4,5.2],
+ [16,"ダノンデサイル",8,"kuri",4.4,12.0],[17,"ゴリアット",8,"kage",3.0,3.4],[18,"エシカルダイヤモンド",8,"kurokage",4.8,11.0]];
+const WAKU={1:["#f4f4f4","#111"],2:["#1a1a1a","#fff"],3:["#d7282f","#fff"],4:["#1d5fc0","#fff"],5:["#f5d000","#111"],6:["#1f8a3a","#fff"],7:["#f08a00","#111"],8:["#f39ab5","#111"]};
+const COAT={kage:0x6b3e1f,kurokage:0x3b2414,aokage:0x221611,kuri:0x9a4b1c,ashi:0xbab6ae};
+const K=[0,200,400,800,1200,1600,1900,2100,2300,2400];
+const SC=[
+ {name:"A 平均ペース",prob:"50%",desc:"タバルが単騎で逃げ、1000m 59.4秒の平均ペース。4角から好位勢が動き、直線で外のダノンデサイルが差し切る本線。",
+  laps:[12.6,11.0,11.6,12.0,12.2,12.1,12.1,12.2,11.8,11.3,11.2,11.7],
+  g:{3:[0,0,0,0,0,0,0,.5,2,3.25],17:[.3,1,1.5,1.5,1.5,1.5,1.8,3,6,8.5],2:[.2,1.5,2.5,2.5,2.5,2.5,2.6,3,5.5,7.5],10:[.5,2,3,3,3,3,2.8,1.5,2,2.75],4:[.3,2.5,4,4,4,4,3,0,.3,.75],8:[.6,3,4.5,4.5,4.5,4.5,3.5,.8,.5,1],15:[.8,3.5,5.5,5.5,5.5,5.5,5,4.5,8,11],6:[1,4,6,6,6,6,5,2,1.8,2],1:[1.5,4.5,6.5,6.5,6.5,6.5,5.8,4,4.5,4.75],16:[1,4.5,7,7,7,7,6,1.5,0,0],9:[1.2,5,7.5,7.5,7.5,7.5,6.5,2.5,1.2,1.5],12:[1.5,5.5,8.5,8.5,8.5,8.5,7.5,4.5,5.5,6],7:[1.5,6,9,9,9,9,8,5,6,6.5],13:[1.3,6,9.5,9.5,9.5,9.5,8.5,4.8,5.2,5.5],18:[1.6,6.5,10,10,10,10,9,6,7.5,9.5],5:[1.4,7,11,11,11,11,9.5,4.5,3.5,3.75],14:[1.8,7.5,12,12,12,12,10.5,5,3.8,4],11:[2,8,13,13,13,13,12,8.5,10,12]}},
+ {name:"B ハイペース",prob:"30%",desc:"ゴリアットが外から競りかけ、1000m 57.8秒。先行勢は直線で失速し、外から差し・追い込み勢が台頭。◎は勝ち切り、2着にカランダガン。",
+  laps:[12.3,10.7,11.3,11.6,11.9,11.8,12.0,12.2,12.2,11.7,11.6,12.1],
+  g:{3:[0,0,0,.2,0,0,0,1,5,8],17:[.3,.3,.2,0,.3,.5,.8,2.5,7,10],2:[.2,2,3,3.5,3.5,3.5,3,3.5,7,9],10:[.5,2.5,3.5,4,4,4,3.5,1.5,3,4.5],4:[.3,3,4.5,5,5,5,4,0,1.5,3],8:[.6,3.5,5,6,6,6,5,.5,1,1.75],15:[.8,4,6,7,7,7,7,6,9,12],1:[1.5,5,7,8,8,8,7.5,4.5,5,5.25],6:[1,5,7.5,9,9,9,7.5,1.5,.8,1.25],16:[1,5.5,8,10,10,10,8,1,0,0],9:[1.2,6,9,11,11,11,9,1.8,.3,.5],12:[1.5,6.5,10,12,12,12,10.5,5,6,6],13:[1.3,7,10.5,13,13,13,11,4.5,4.5,5],7:[1.5,7,11,13.5,13.5,13.5,12,5.5,6.5,6.5],18:[1.6,7.5,12,14.5,14.5,14.5,13,7,9,10.5],5:[1.4,8,13,15.5,15.5,15.5,13,4.5,2.7,2.5],14:[1.8,8.5,14,17,17,17,14.5,5.5,2.5,2.25],11:[2,9,15,18,18,18,16,9,11,12.5]}},
+ {name:"C スロー",prob:"20%",desc:"誰も競りかけず1000m 61.0秒。直線だけの瞬発力勝負になり、好位のクロワデュノールとオンブズマンが抜け出す。◎は3着まで。",
+  laps:[12.8,11.4,12.1,12.4,12.3,12.5,12.4,12.3,11.6,11.0,10.9,11.4],
+  g:{3:[0,0,0,0,0,0,0,0,1.2,1.75],17:[.3,1,1.2,1.2,1.2,1.2,1.2,1.5,4.5,6.5],2:[.2,1.2,2,2,2,2,1.8,1.2,2.8,3.25],10:[.5,1.8,2.5,2.5,2.5,2.5,2.2,.8,1.2,1.5],4:[.3,2,3,3,3,3,2.5,.5,0,0],8:[.6,2.5,3.5,3.5,3.5,3.5,3,.8,.2,.25],15:[.8,3,4,4,4,4,4,3.5,6,7.5],6:[1,3.2,4.5,4.5,4.5,4.5,4,2,2.3,2.5],1:[1.5,3.5,5,5,5,5,4.5,2.8,3.2,3.5],16:[1,3.5,5,5,5,5,4.5,1.5,.6,.75],9:[1.2,4,5.5,5.5,5.5,5.5,5,2.2,1.8,2],12:[1.5,4.5,6,6,6,6,5.5,4,4.8,5],7:[1.5,5,6.5,6.5,6.5,6.5,6,4.5,5.5,6],13:[1.3,4.8,6.5,6.5,6.5,6.5,6,4.2,5.2,5.5],18:[1.6,5,7,7,7,7,6.5,5.5,7,8],5:[1.4,5.5,7.5,7.5,7.5,7.5,7,4,4,4],14:[1.8,6,8,8,8,8,7.5,4.5,4.2,4.25],11:[2,6.5,8.5,8.5,8.5,8.5,8,6.5,8,9]}}];
+const MARKS=[["◎",16,"天皇賞（秋）上がり32.9秒の圧勝。ダービー馬で昨年JC3着、調教も最上位評価"],["○",4,"GⅠ4勝。2枠4番の好枠で、前走は進路をなくしての5着。叩き2戦目で加速ラップ"],
+ ["▲",8,"欧州最強のTimeform134。2050m超は初めてで、2〜3着の相手として"],["△",9,"昨年の覇者でレコード。今年は英チャンピオンSで3馬身3/4負け"],
+ ["△",6,"昨年2着・東京の鬼。近2走の凡走と馬具変更が気がかり"],["☆",10,"56kgの牝馬、ムーア騎手。前残りなら3着の穴"],["注",3,"宝塚連覇の逃げ馬。凱旋門賞帰りと東京の長い直線が割引"],
+ ["穴",14,"天皇賞（秋）4着、上がり33.3。ハイペースなら"],["穴",5,"札幌記念レコード勝ち、調教S評価。ハイペースなら"]];
+
+/* ---- コース形状（東京芝・Cコース近似：1周2083m、直線540m） ---- */
+const S=540,LAP=2083,RR=(LAP-2*S)/(2*Math.PI),U0=208.9,LEN=2.4;
+function tp(u,off){u=((u%LAP)+LAP)%LAP;let x,y,tx,ty,nx,ny;
+ if(u<S){x=-S/2+u;y=-RR-off;tx=1;ty=0;nx=0;ny=-1}
+ else if(u<S+Math.PI*RR){const th=-Math.PI/2+(u-S)/RR;x=S/2+(RR+off)*Math.cos(th);y=(RR+off)*Math.sin(th);tx=-Math.sin(th);ty=Math.cos(th);nx=Math.cos(th);ny=Math.sin(th)}
+ else if(u<2*S+Math.PI*RR){x=S/2-(u-S-Math.PI*RR);y=RR+off;tx=-1;ty=0;nx=0;ny=1}
+ else{const th=Math.PI/2+(u-2*S-Math.PI*RR)/RR;x=-S/2+(RR+off)*Math.cos(th);y=(RR+off)*Math.sin(th);tx=-Math.sin(th);ty=Math.cos(th);nx=Math.cos(th);ny=Math.sin(th)}
+ return {p:new THREE.Vector3(x,0,-y),t:new THREE.Vector3(tx,0,-ty),n:new THREE.Vector3(nx,0,-ny)}}
+
+/* ---- シナリオの事前計算（30fps） ---- */
+const smooth=x=>x*x*(3-2*x);
+function interpK(arr,d){if(d<=K[0])return arr[0];for(let i=1;i<K.length;i++)if(d<=K[i]){const f=smooth((d-K[i-1])/(K[i]-K[i-1]));return arr[i-1]+(arr[i]-arr[i-1])*f}return arr[arr.length-1]}
+function laneTarget(h,s){const gate=1.2+(h[0]-1)*1.3,cr=h[4],st=h[5];const P=[[0,gate],[320,cr],[1820,cr+.6],[2000,(cr+st)/2],[2160,st],[2600,st]];
+ for(let i=1;i<P.length;i++)if(s<=P[i][0]){const f=smooth((s-P[i-1][0])/(P[i][0]-P[i-1][0]));return P[i-1][1]+(P[i][1]-P[i-1][1])*f}return st}
+const DT=1/30,T0=-1.5;
+function build(sc){const laps=sc.laps.concat([12.8,13.8,15.5]);const cum=[0],tim=[0];laps.forEach((l,i)=>{cum.push(cum[i]+200);tim.push(tim[i]+l)});
+ const ref=t=>{if(t<=0)return 0;for(let i=1;i<tim.length;i++)if(t<=tim[i])return cum[i-1]+200*(t-tim[i-1])/(tim[i]-tim[i-1]);return cum[cum.length-1]};
+ const n=Math.ceil((tim[tim.length-1]-T0)/DT);const S_=H.map(()=>new Float32Array(n)),L_=H.map(()=>new Float32Array(n));const prev=H.map(h=>1.2+(h[0]-1)*1.3);let endF=n-1;
+ for(let f=0;f<n;f++){const t=T0+f*DT,d=ref(t);const ss=H.map(h=>Math.max(0,d-interpK(sc.g[h[0]],d)*LEN));
+  const order=H.map((h,i)=>i).sort((a,b)=>ss[b]-ss[a]);const placed=[];
+  for(const i of order){let ln=laneTarget(H[i],ss[i]);for(let pass=0;pass<3;pass++)for(const j of placed){if(Math.abs(ss[j]-ss[i])<3.2&&Math.abs(L_[j][f]-ln)<1.35)ln=L_[j][f]+1.35}
+   const step=f<60?.06:.09;let v=prev[i]+Math.max(-step,Math.min(step,ln-prev[i]));v=Math.max(.8,v);prev[i]=v;L_[i][f]=v;S_[i][f]=ss[i];placed.push(i)}
+  if(Math.min(...ss)>2430&&endF===n-1)endF=Math.min(n-1,f+45)}
+ const fin={};H.forEach((h,i)=>{for(let f=1;f<n;f++)if(S_[i][f]>=2400){const a=S_[i][f-1],b=S_[i][f];fin[h[0]]=T0+(f-1+(2400-a)/(b-a))*DT;break}});
+ return {S:S_,L:L_,n:endF+1,fin,ref,tim}}
+const DATA=SC.map(build);
+
+/* ---- three.js シーン ---- */
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9c6dd);scene.fog=new THREE.Fog(0xa9c6dd,500,1800);
+scene.add(new THREE.HemisphereLight(0xeaf2ff,0x2d4a22,.75));const sun=new THREE.DirectionalLight(0xffe2b0,.95);sun.position.set(-400,300,250);scene.add(sun);
+const cam=new THREE.PerspectiveCamera(38,1,.5,4000),zcam=new THREE.PerspectiveCamera(30,1.4,.3,800);
+function ribbon(o1,o2,col,y,step=4,stripe){const pos=[],colr=[],idx=[];const c1=new THREE.Color(col),c2=new THREE.Color(col).multiplyScalar(.9);let k=0;
+ for(let u=0;u<=LAP;u+=step){const a=tp(u,o1).p,b=tp(u,o2).p;pos.push(a.x,y,a.z,b.x,y,b.z);const c=stripe&&Math.floor(u/12)%2?c2:c1;colr.push(c.r,c.g,c.b,c.r,c.g,c.b);if(k){const q=2*k;idx.push(q-2,q-1,q,q-1,q+1,q)}k++}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(colr,3));g.setIndex(idx);g.computeVertexNormals();
+ const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));scene.add(m);return m}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),new THREE.MeshLambertMaterial({color:0x4f6b3a}));ground.rotation.x=-Math.PI/2;ground.position.y=-.3;scene.add(ground);
+ribbon(-159,-26,0x3f7a35,-.1,8);ribbon(-25,-3,0xb08a5a,-.05,6,true);ribbon(0,30,0x2f8a3c,0,4,true);ribbon(30,46,0x557245,-.05,8);
+function rail(off,h,col){const pos=[],idx=[];let k=0;for(let u=0;u<=LAP;u+=4){const a=tp(u,off).p;pos.push(a.x,h,a.z,a.x,h+.12,a.z);if(k){const q=2*k;idx.push(q-2,q-1,q,q-1,q+1,q)}k++}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex(idx);scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide})))}
+rail(-.3,1.0,0xffffff);rail(30.3,1.0,0xffffff);rail(-2.6,.9,0xdddddd);
+{const st=new THREE.MeshLambertMaterial({color:0xc9c4bb}),rf=new THREE.MeshLambertMaterial({color:0x6d7a84});
+ for(let i=0;i<6;i++){const u=60+i*80,a=tp(u,70).p;const b=new THREE.Mesh(new THREE.BoxGeometry(76,26+i%2*6,40),st);b.position.set(a.x,13,a.z);scene.add(b);const r=new THREE.Mesh(new THREE.BoxGeometry(80,2,46),rf);r.position.set(a.x,28+i%2*6,a.z+2);scene.add(r)}
+ const sc=new THREE.Mesh(new THREE.BoxGeometry(70,14,2),new THREE.MeshLambertMaterial({color:0x111a18}));const sp=tp(300,-70).p;sc.position.set(sp.x,14,sp.z);scene.add(sc);
+ const leg=new THREE.Mesh(new THREE.BoxGeometry(6,8,2),rf);leg.position.set(sp.x,3,sp.z);scene.add(leg)}
+function textSprite(txt,bg,fg,w=256,h=96,fs=56){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,w,h);x.fillStyle=fg;x.font=`700 ${fs}px "Barlow Condensed",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(txt,w/2,h/2+2);
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));return s}
+for(let r=1600;r>=200;r-=200){const u=U0+2400-r,a=tp(u,31.5).p;const pole=new THREE.Mesh(new THREE.BoxGeometry(.3,4,.3),new THREE.MeshBasicMaterial({color:0xffffff}));pole.position.set(a.x,2,a.z);scene.add(pole);const s=textSprite(String(r),"#ffffff","#0f3d2e");s.scale.set(6,2.25,1);s.position.set(a.x,5.6,a.z);scene.add(s)}
+{const u=U0+2400,a=tp(u,32).p,b=tp(u,-1.5).p;const m=new THREE.MeshBasicMaterial({color:0xe23b26});const p=new THREE.Mesh(new THREE.BoxGeometry(.6,7,.6),m);p.position.set(a.x,3.5,a.z);scene.add(p);
+ const disc=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,.3,24),m);disc.rotation.z=Math.PI/2;disc.position.set(a.x,7.4,a.z);scene.add(disc);
+ const ln=new THREE.Mesh(new THREE.PlaneGeometry(.5,30),new THREE.MeshBasicMaterial({color:0xffffff}));ln.rotation.x=-Math.PI/2;const c=tp(u,15).p;ln.position.set(c.x,.03,c.z);scene.add(ln);
+ const s=textSprite("GOAL","#e23b26","#fff");s.scale.set(7,2.6,1);s.position.set(a.x,10.6,a.z);scene.add(s)}
+const gate=new THREE.Group();{const m=new THREE.MeshLambertMaterial({color:0xdedede});for(let i=0;i<=18;i++){const a=tp(U0+1.5,.6+i*1.3).p;const b=new THREE.Mesh(new THREE.BoxGeometry(2.2,2.6,.12),m);b.position.set(a.x,1.3,a.z);gate.add(b)}
+ const a=tp(U0+1.5,.6).p,b=tp(U0+1.5,.6+18*1.3).p;const top=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,a.distanceTo(b)),m);top.position.set((a.x+b.x)/2,2.8,(a.z+b.z)/2);gate.add(top)}scene.add(gate);
+
+/* ---- 馬モデル ---- */
+const horses=H.map(h=>{const g=new THREE.Group(),coat=new THREE.MeshLambertMaterial({color:COAT[h[3]]}),dark=new THREE.MeshLambertMaterial({color:0x1b120c});const [wb,wf]=WAKU[h[2]];
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.5,14,10),coat);body.scale.set(2.1,1.05,.8);body.position.y=1.45;g.add(body);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.22,.32,1.1,8),coat);neck.position.set(1.05,1.95,0);neck.rotation.z=-.85;g.add(neck);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.75,.28,.26),coat);head.position.set(1.62,2.25,0);head.rotation.z=-.5;g.add(head);
+ const tail=new THREE.Mesh(new THREE.CylinderGeometry(.03,.12,.8,6),dark);tail.position.set(-1.15,1.3,0);tail.rotation.z=-1.0;g.add(tail);
+ const legs=[];[[.72,.22],[.72,-.22],[-.72,.22],[-.72,-.22]].forEach(([x,z])=>{const p=new THREE.Group();p.position.set(x,1.25,z);const l=new THREE.Mesh(new THREE.BoxGeometry(.16,1.25,.16),coat);l.position.y=-.62;p.add(l);const hf=new THREE.Mesh(new THREE.BoxGeometry(.2,.14,.2),dark);hf.position.y=-1.22;p.add(hf);g.add(p);legs.push(p)});
+ const cloth=new THREE.Mesh(new THREE.BoxGeometry(.9,.5,.84),new THREE.MeshLambertMaterial({color:wb}));cloth.position.set(-.05,1.62,0);g.add(cloth);
+ const jk=new THREE.Group();const torso=new THREE.Mesh(new THREE.BoxGeometry(.62,.36,.42),new THREE.MeshLambertMaterial({color:wb}));torso.position.set(.25,2.35,0);torso.rotation.z=-.35;jk.add(torso);
+ const helm=new THREE.Mesh(new THREE.SphereGeometry(.17,10,8),new THREE.MeshLambertMaterial({color:wb==="#f4f4f4"?0xe23b26:wb}));helm.position.set(.62,2.58,0);jk.add(helm);
+ const arm=new THREE.Mesh(new THREE.BoxGeometry(.5,.1,.5),new THREE.MeshLambertMaterial({color:0xf4f4f4}));arm.position.set(.6,2.28,0);jk.add(arm);g.add(jk);
+ const sh=new THREE.Mesh(new THREE.CircleGeometry(1.2,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.28,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.scale.set(1.5,.6,1);sh.position.y=.04;g.add(sh);
+ const tag=textSprite(String(h[0]),wb,wf,96,96,64);tag.scale.set(2.2,2.2,1);tag.position.y=4.4;g.add(tag);
+ const ring=new THREE.Mesh(new THREE.RingGeometry(1.5,1.9,28),new THREE.MeshBasicMaterial({color:0xd8b45a,transparent:true,opacity:.9,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.06;ring.visible=false;g.add(ring);
+ scene.add(g);return {g,legs,body,jk,tag,h,ring}});
+
+/* ---- 状態 ---- */
+let sc=0,f=0,playing=false,speed=1,camMode="tv",zMode="side",big=false,pick=16,yaw=.6,pitch=.95,dist=900,lastT=performance.now(),camPos=new THREE.Vector3(0,200,600),camLook=new THREE.Vector3();
+const $=id=>document.getElementById(id),seek=$('seek');
+const idx=no=>H.findIndex(h=>h[0]===no);
+function stateAt(i){const D=DATA[sc];const s=D.S[i][f],l=D.L[i][f];const T=tp(U0+s,l);return {s,l,...T}}
+function len(x){if(x<.3)return"ハナ";if(x<.6)return"1/2";const w=Math.floor(x),r=x-w;return (w? w+"":"")+(r>=.6?" 3/4":r>=.35?" 1/2":r>=.15?" 1/4":"")}
+function fmtT(t){if(t<0)return"0.0";const m=Math.floor(t/60),s=t-60*m;return m?`${m}:${s.toFixed(1).padStart(4,"0")}`:s.toFixed(1)}
+function update(){const D=DATA[sc],t=T0+f*DT;
+ horses.forEach((o,i)=>{const st=stateAt(i);o.g.position.copy(st.p);o.g.rotation.y=Math.atan2(-st.t.z,st.t.x);
+  const run=st.s>0?1:0,ph=st.s/7*Math.PI*2;o.legs.forEach((p,k)=>{p.rotation.z=run*Math.sin(ph+[0,.6,Math.PI,Math.PI+.6][k])*.65});o.body.position.y=1.45+run*Math.abs(Math.sin(ph))*.08;o.jk.position.y=run*Math.sin(ph*2)*.04});
+ gate.visible=t<1.2;
+ const ord=H.map((h,i)=>i).sort((a,b)=>D.S[b][f]-D.S[a][f]);const lead=D.S[ord[0]][f];
+ $('clk').textContent=fmtT(t);const remain=2400-lead;
+ $('rem').textContent=t<0?"ゲートイン":remain>0?`残り ${Math.ceil(remain/10)*10}m`:"ゴール";
+ $('rank').innerHTML=ord.slice(0,innerWidth<600?6:10).map((i,k)=>{const h=H[i],[b,c]=WAKU[h[2]];const gap=(lead-D.S[i][f])/LEN;return `<div><b>${k+1}</b><span class="chip" style="background:${b};color:${c}">${h[0]}</span>${h[1].slice(0,6)}<span style="margin-left:auto;color:#cfe3d6">${k?"+"+len(gap):""}</span></div>`}).join("");
+ const lt=D.tim,sp=[];[5,10].forEach(n=>{if(lt[n]<=t)sp.push(`${n*200}m ${lt[n].toFixed(1)}`)});if(lt[12]<=t)sp.push(`上がり3F ${(lt[12]-lt[9]).toFixed(1)}`);$('split').textContent=sp.join("　")||SC[sc].name;
+ const bn=$('banner');const fins=Object.entries(D.fin).sort((a,b)=>a[1]-b[1]);if(t>fins[0][1]+.6){bn.style.display="block";bn.innerHTML=`${SC[sc].name}　1着 ${fins[0][0]} ${H[idx(+fins[0][0])][1]}<br><span style="font-size:.6em">2着 ${fins[1][0]}　3着 ${fins[2][0]}　走破 ${fmtT(fins[0][1])}</span>`}else bn.style.display="none";
+ seek.value=Math.round(f/(D.n-1)*1000);return ord}
+function cameras(ord,dtS){const D=DATA[sc];let pos,look;
+ if(camMode==="sky"){look=new THREE.Vector3(0,0,0);pos=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist,Math.cos(yaw)*Math.cos(pitch)*dist)}
+ else if(camMode==="goal"){const a=tp(U0+2400+6,-6);pos=a.p.clone().add(new THREE.Vector3(0,7,0));look=tp(U0+2270,12).p}
+ else{const tgtI=camMode==="follow"?idx(pick):ord[0];let c;
+  if(camMode==="tv"){const top=ord.slice(0,10),m=new THREE.Vector3();let ss=0;top.forEach(i=>ss+=DATA[sc].S[i][f]);ss/=top.length;const T=tp(U0+ss,8);c=T;
+   const nar=W<600;pos=T.p.clone().add(T.n.clone().multiplyScalar(nar?34:66)).add(new THREE.Vector3(0,nar?10:20,0)).add(T.t.clone().multiplyScalar(nar?-6:-10));look=T.p.clone().add(T.t.clone().multiplyScalar(nar?4:6)).add(new THREE.Vector3(0,2,0))}
+  else{const st=stateAt(tgtI);pos=st.p.clone().add(st.t.clone().multiplyScalar(-26)).add(new THREE.Vector3(0,10,0)).add(st.n.clone().multiplyScalar(6));look=st.p.clone().add(st.t.clone().multiplyScalar(18)).add(new THREE.Vector3(0,1.5,0))}}
+ const k=camMode==="sky"?1:Math.min(1,dtS*4);camPos.lerp(pos,k);camLook.lerp(look,k);cam.position.copy(camPos);cam.lookAt(camLook);
+ const zs=stateAt(idx(pick));const zt=zs.t,zn=zs.n;let zp;
+ if(zMode==="side")zp=zs.p.clone().add(zn.clone().multiplyScalar(12)).add(zt.clone().multiplyScalar(2)).add(new THREE.Vector3(0,4.2,0));
+ else if(zMode==="front")zp=zs.p.clone().add(zt.clone().multiplyScalar(14)).add(zn.clone().multiplyScalar(2)).add(new THREE.Vector3(0,2.6,0));
+ else zp=zs.p.clone().add(zt.clone().multiplyScalar(-11)).add(zn.clone().multiplyScalar(1.5)).add(new THREE.Vector3(0,3.2,0));
+ zcam.position.copy(zp);zcam.lookAt(zs.p.clone().add(new THREE.Vector3(0,1.6,0)))}
+let W=1,Hh=1,zw=1,zh=1;
+function resize(){W=stage.clientWidth;Hh=stage.clientHeight;renderer.setSize(W,Hh,false);cam.aspect=W/Hh;cam.fov=W/Hh<1?60:38;cam.updateProjectionMatrix();
+ zw=Math.round(W*(big?(W<600?.96:.6):(W<600?.56:.34)));zh=Math.round(zw*.62);zcam.aspect=zw/zh;zcam.updateProjectionMatrix();const z=$('zf');z.style.width=zw+"px";z.style.height=zh+"px";z.style.right="8px";z.style.top="8px"}
+new ResizeObserver(resize).observe(stage);
+function render(){horses.forEach(o=>{o.ring.visible=o.h[0]===pick;const d=o.g.position.distanceTo(cam.position);o.tag.visible=d>14;const k=Math.max(.6,Math.min(16,d*(W<600?.03:.022)));o.tag.scale.set(k,k,1);o.tag.position.y=2.9+k*.6});renderer.setScissorTest(false);renderer.setViewport(0,0,W,Hh);renderer.render(scene,cam);
+ renderer.setScissorTest(true);const x=W-zw-8,y=Hh-zh-8;renderer.setScissor(x,y,zw,zh);renderer.setViewport(x,y,zw,zh);const tv=horses.map(o=>o.tag.visible);horses.forEach(o=>o.tag.visible=false);renderer.render(scene,zcam);horses.forEach((o,i)=>o.tag.visible=tv[i]);renderer.setScissorTest(false)}
+function loop(now){const dtS=Math.min(.1,(now-lastT)/1000);lastT=now;const D=DATA[sc];
+ if(playing){f=Math.min(D.n-1,f+dtS*speed/DT);if(f>=D.n-1){playing=false;$('play').textContent="▶ もう一度"}}
+ const fi=Math.floor(f);const keep=f;f=fi;const ord=update();cameras(ord,dtS);f=keep;
+ $('zl').textContent=`ZOOM ${pick} ${H[idx(pick)][1]}`;render();requestAnimationFrame(loop)}
+/* ---- 操作 ---- */
+$('play').onclick=()=>{const D=DATA[sc];if(f>=D.n-1)f=0;playing=!playing;$('play').textContent=playing?"❚❚ 一時停止":"▶ 再生"};
+seek.oninput=()=>{f=seek.value/1000*(DATA[sc].n-1);};
+function group(attr,fn){document.querySelectorAll(`[data-${attr}]`).forEach(b=>b.onclick=()=>{document.querySelectorAll(`[data-${attr}]`).forEach(x=>x.setAttribute('aria-pressed',x===b));fn(b.dataset[attr])})}
+group('sp',v=>speed=+v);group('sc',v=>{sc=+v;f=0;playing=false;$('play').textContent="▶ スタート"});group('cam',v=>camMode=v);group('zm',v=>zMode=v);
+$('stage').addEventListener('wheel',e=>{if(camMode!=="sky")return;e.preventDefault();dist=Math.max(150,Math.min(1600,dist*(1+Math.sign(e.deltaY)*.1)))},{passive:false});
+document.querySelector('[data-zs]').onclick=e=>{big=!big;e.target.textContent=big?"窓を小さく":"窓を大きく";resize()};
+{let dn=null,pd=0;const el=$('stage');el.addEventListener('pointerdown',e=>{dn={x:e.clientX,y:e.clientY}});addEventListener('pointerup',()=>dn=null);
+ el.addEventListener('pointermove',e=>{if(!dn||camMode!=="sky")return;yaw-=(e.clientX-dn.x)*.006;pitch=Math.max(.15,Math.min(1.5,pitch+(e.clientY-dn.y)*.004));dn={x:e.clientX,y:e.clientY}});
+ el.addEventListener('touchmove',e=>{if(e.touches.length===2&&camMode==="sky"){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pd)dist=Math.max(150,Math.min(1600,dist*pd/d));pd=d}},{passive:true});el.addEventListener('touchend',()=>pd=0)}
+$('chips').innerHTML=H.map(h=>{const [b,c]=WAKU[h[2]];return `<button data-pk="${h[0]}" aria-pressed="${h[0]===pick}" style="background:${b};color:${c};border-color:${b}" title="${h[1]}">${h[0]}</button>`}).join("");
+document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{pick=+b.dataset.pk;document.querySelectorAll('[data-pk]').forEach(x=>{x.setAttribute('aria-pressed',x===b);x.style.outline=x===b?"3px solid #d8b45a":"none"})});
+document.querySelector(`[data-pk="${pick}"]`).style.outline="3px solid #d8b45a";
+
+/* ---- 予想・展開カード ---- */
+$('marks').innerHTML=MARKS.map(([m,no,w])=>{const h=H[idx(no)],[b,c]=WAKU[h[2]];return `<div class="mk"><span class="m">${m}</span><span class="n"><span class="chip" style="background:${b};color:${c};width:24px;height:24px;font-size:14px;vertical-align:2px">${no}</span> ${h[1]}</span><span class="w">${w}</span></div>`}).join("");
+$('scards').innerHTML=SC.map((s,k)=>{const D=DATA[k];const fins=Object.entries(D.fin).sort((a,b)=>a[1]-b[1]).slice(0,5);const mx=13.2,mn=10.4;
+ const bars=s.laps.map((l,i)=>{const hgt=(l-mn)/(mx-mn)*60;return `<rect x="${i*8.33+.8}%" y="${70-hgt}" width="6.6%" height="${hgt}" fill="${i<5?"#e23b26":i>8?"#d8b45a":"#2f8a3c"}"/><text x="${i*8.33+4.1}%" y="82" font-size="9" text-anchor="middle" fill="currentColor">${l}</text>`}).join("");
+ const f1=s.laps.slice(0,5).reduce((a,b)=>a+b),l3=s.laps.slice(9).reduce((a,b)=>a+b),tot=s.laps.reduce((a,b)=>a+b);
+ return `<div class="sc"><h3>${s.name}</h3><div class="p">起こる見込み ${s.prob}　1000m <span class="num">${f1.toFixed(1)}</span>／上がり3F <span class="num">${l3.toFixed(1)}</span>／走破 <span class="num">${fmtT(tot)}</span></div>
+ <svg viewBox="0 0 100 86" preserveAspectRatio="none" aria-label="想定ラップ">${bars}</svg><div>${s.desc}</div>
+ <ol>${fins.map(([no])=>`<li>${no} ${H[idx(+no)][1]}</li>`).join("")}</ol><button data-go="${k}" style="margin-top:8px">このパターンを再生</button></div>`}).join("");
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{document.querySelector(`[data-sc="${b.dataset.go}"]`).click();playing=true;$('play').textContent="❚❚ 一時停止";stage.scrollIntoView({behavior:"smooth"})});
+
+/* ---- 馬券計算機 ---- */
+const BETS=[["馬連","16-9",9.1],["馬連","16-8",12.1],["馬連","16-6",12.6],["馬連","16-4",13.1],["馬連","16-3",39.5],["馬連","16-10",52.9],
+ ["3連複","8-9-16",11.2],["3連複","6-9-16",12.9],["3連複","4-9-16",17.8],["3連複","4-6-16",21.1],["3連複","6-8-16",24.0],["3連複","4-8-16",29.9]].map(b=>({type:b[0],c:b[1],o:b[2],on:true}));
+function alloc(list,budget){const out=list.map(()=>0);if(!list.length)return out;const inv=list.reduce((a,b)=>a+1/b.o,0),tgt=budget/inv;
+ list.forEach((b,i)=>out[i]=Math.max(100,Math.floor(tgt/b.o/100)*100));let sum=out.reduce((a,b)=>a+b,0);
+ while(sum+100<=budget){let k=0;out.forEach((v,i)=>{if(v*list[i].o<out[k]*list[k].o)k=i});out[k]+=100;sum+=100}return out}
+function calc(){const budget=Math.max(1200,+$('budget').value||0),ratio=Math.max(10,Math.min(90,+$('ratio').value||55))/100;
+ const um=BETS.filter(b=>b.on&&b.type==="馬連"),tr=BETS.filter(b=>b.on&&b.type==="3連複");const a1=alloc(um,Math.round(budget*ratio/100)*100),a2=alloc(tr,budget-Math.round(budget*ratio/100)*100);
+ um.forEach((b,i)=>b.st=a1[i]);tr.forEach((b,i)=>b.st=a2[i]);BETS.forEach(b=>{if(!b.on)b.st=0});const total=BETS.reduce((a,b)=>a+b.st,0);
+ $('bt').tBodies[0].innerHTML=BETS.map((b,i)=>{const pay=Math.floor(b.st*b.o),r=total?pay/total:0;return `<tr><td><input type="checkbox" data-on="${i}" ${b.on?"checked":""} aria-label="${b.c}を買う"></td><td style="white-space:nowrap">${b.type} <span class="num">${b.c}</span></td><td class="r"><input type="number" step="0.1" min="1" data-o="${i}" value="${b.o}" aria-label="${b.c}のオッズ"></td><td class="r num">${b.st.toLocaleString()}円</td><td class="r num">${pay.toLocaleString()}円</td><td class="r num ${!b.on?"":r>=1?"ok":"ng"}">${b.on?r.toFixed(2):"—"}</td></tr>`}).join("");
+ const p1=um.map(b=>Math.floor(b.st*b.o)),p2=tr.map(b=>Math.floor(b.st*b.o));const m1=p1.length?Math.min(...p1):0,m2=p2.length?Math.min(...p2):0;
+ const both=(p1.length&&p2.length)?Math.min(...p1)+Math.min(...p2):0;
+ $('sum').innerHTML=`<div>合計投資<div class="big num">${total.toLocaleString()}円</div></div><div>馬連だけ当たった時（最低）<div class="big num ${m1>=total?"ok":"ng"}">${m1.toLocaleString()}円</div><span class="note">総額の${(m1/total).toFixed(2)}倍</span></div><div>3連複だけ当たった時（最低）<div class="big num ${m2>=total?"ok":"ng"}">${m2.toLocaleString()}円</div><span class="note">総額の${(m2/total).toFixed(2)}倍</span></div><div>両方当たった時（最低）<div class="big num ok">${both.toLocaleString()}円</div><span class="note">総額の${(both/total).toFixed(2)}倍</span></div>`;
+ document.querySelectorAll('[data-on]').forEach(x=>x.onchange=()=>{BETS[x.dataset.on].on=x.checked;calc()});
+ document.querySelectorAll('[data-o]').forEach(x=>x.onchange=()=>{const v=+x.value;if(v>=1){BETS[x.dataset.o].o=v;calc()}});
+ const cases=[["◎16が1着か2着、相手が4・6・8・9、3着も4・6・8・9","馬連＋3連複",m1+m2],["◎16が1着か2着、相手が4・6・8・9、3着がそれ以外","馬連のみ",m1],["◎16が1着か2着、相手が3か10","馬連のみ",m1],["◎16が3着、1・2着が4・6・8・9の2頭","3連複のみ",m2]];
+ $('cases').innerHTML=cases.map(c=>`<tr><td>${c[0]}</td><td>${c[1]}</td><td class="r num ${c[2]>=total?"ok":"ng"}">${c[2].toLocaleString()}円〜</td></tr>`).join("")}
+$('budget').onchange=calc;$('ratio').onchange=calc;calc();
+resize();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

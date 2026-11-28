@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>重賞AI予想</title>
+<meta name="description" content="競馬の重賞ごとにAIの予想を見られるページです。">
+<style>
+:root{color-scheme:light dark;--bg:#f3f1ea;--ink:#10201a;--sub:#4b5a53;--card:#fff;--line:#d9d6cc;--turf:#0f3d2e;--red:#c93120}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1a14;--ink:#eef3ee;--sub:#a9bab1;--card:#13271e;--line:#22392e;--red:#ff7a66}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+header{background:var(--turf);color:#fff;padding:24px 16px}
+.wrap{max-width:760px;margin:0 auto}
+h1{margin:0;font-size:28px;line-height:1.3}
+header p{margin:4px 0 0;color:#cfe3d6;font-size:14px}
+main{padding:8px 16px 32px}
+.race{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-top:20px}
+.grade{display:inline-block;background:var(--red);color:var(--card);font-size:13px;font-weight:700;border-radius:4px;padding:0 8px}
+h2{margin:8px 0 2px;font-size:22px;line-height:1.35}
+.meta{margin:0;color:var(--sub);font-size:14px}
+ul{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+li a{display:block;height:100%;border:1px solid var(--line);border-radius:8px;padding:14px;color:inherit;text-decoration:none}
+li a:hover{border-color:var(--red)}
+li a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+li strong{display:block;font-size:18px}
+li span{display:block;color:var(--sub);font-size:14px}
+footer{padding:0 16px 32px;color:var(--sub);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>重賞AI予想</h1>
+    <p>競馬の重賞ごとに、AIの予想を見比べられます。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- レースを追加するときは、この section をコピーして上に足してください（新しいレースが上） -->
+  <section class="race">
+    <span class="grade">GⅠ</span>
+    <h2>第46回ジャパンカップ</h2>
+    <p class="meta">2026年11月29日（日）15:40発走／東京芝2400m／18頭立て（予想は11月28日時点）</p>
+    <ul>
+      <li>
+        <a href="ジャパンカップ20261128/chatgpt/">
+          <strong>ChatGPT の予想</strong>
+          <span>展開シミュレーターと馬券収支シミュレーター</span>
+        </a>
+      </li>
+      <li>
+        <a href="ジャパンカップ20261128/claude/ジャパンC2026%20展開予想3D.html">
+          <strong>Claude の予想</strong>
+          <span>展開予想3D・印と買い目</span>
+        </a>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">掲載内容はAIが作成した予想で、的中や利益を保証するものではありません。馬券の購入はご自身の判断でお願いします。</div>
+</footer>
+</body>
+</html>
